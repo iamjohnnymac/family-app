@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Monitor Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; color: #333; }
+        .header { background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%); color: white; padding: 24px; }
+        .header h1 { font-size: 24px; margin-bottom: 8px; }
+        .header .subtitle { opacity: 0.9; font-size: 14px; }
+        .stats { display: flex; gap: 16px; padding: 20px 24px; background: white; border-bottom: 1px solid #e1e5eb; flex-wrap: wrap; }
+        .stat-card { background: #f8fafc; border-radius: 8px; padding: 16px 20px; min-width: 140px; }
+        .stat-card .value { font-size: 28px; font-weight: 700; color: #2c3e50; }
+        .stat-card .label { font-size: 12px; color: #64748b; text-transform: uppercase; margin-top: 4px; }
+        .stat-card.highlight { background: #ecfdf5; }
+        .stat-card.highlight .value { color: #059669; }
+        .stat-card.warning { background: #fef3c7; }
+        .stat-card.warning .value { color: #d97706; }
+        .filters { padding: 16px 24px; background: white; border-bottom: 1px solid #e1e5eb; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .filter-group { display: flex; flex-direction: column; gap: 4px; }
+        .filter-group label { font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 600; }
+        .filter-group select, .filter-group input { padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; min-width: 150px; }
+        .filter-group input[type="text"] { min-width: 200px; }
+        .btn { padding: 8px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; border: none; }
+        .btn-primary { background: #3498db; color: white; }
+        .btn-primary:hover { background: #2980b9; }
+        .btn-secondary { background: #e2e8f0; color: #475569; }
+        .listings { padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+        .listing-card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); transition: transform 0.2s, box-shadow 0.2s; }
+        .listing-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .listing-card.under-offer { opacity: 0.7; }
+        .listing-card.under-offer .card-header { background: #fef3c7; }
+        .card-header { padding: 16px; border-bottom: 1px solid #f1f5f9; }
+        .card-header .price { font-size: 22px; font-weight: 700; color: #059669; }
+        .card-header .price.high { color: #dc2626; }
+        .card-header .address { font-size: 14px; color: #475569; margin-top: 4px; }
+        .card-header .suburb { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+        .card-body { padding: 16px; }
+        .features { display: flex; gap: 16px; margin-bottom: 12px; }
+        .feature { display: flex; align-items: center; gap: 4px; font-size: 14px; color: #64748b; }
+        .feature svg { width: 18px; height: 18px; }
+        .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+        .tag { font-size: 11px; padding: 4px 8px; border-radius: 4px; background: #e2e8f0; color: #475569; }
+        .tag.pool { background: #dbeafe; color: #1d4ed8; }
+        .tag.new { background: #dcfce7; color: #166534; }
+        .tag.under-offer { background: #fef3c7; color: #92400e; }
+        .card-footer { padding: 12px 16px; background: #f8fafc; border-top: 1px solid #f1f5f9; }
+        .card-footer a { color: #3498db; text-decoration: none; font-size: 13px; font-weight: 500; }
+        .card-footer a:hover { text-decoration: underline; }
+        .no-results { text-align: center; padding: 60px; color: #64748b; }
+        .status-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 8px; }
+        .status-badge.active { background: #dcfce7; color: #166534; }
+        .status-badge.under-offer { background: #fef3c7; color: #92400e; }
+        @media (max-width: 600px) {
+            .stats { flex-direction: column; }
+            .listings { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏠 Perth Property Monitor</h1>
+        <div class="subtitle">Tracking 3+ bed houses under $1.75M across 27 target suburbs</div>
+    </div>
+    
+    <div class="stats" id="stats">
+        <div class="stat-card highlight">
+            <div class="value" id="stat-total">-</div>
+            <div class="label">Total Listings</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="stat-budget">-</div>
+            <div class="label">Under Budget</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="stat-active">-</div>
+            <div class="label">Active</div>
+        </div>
+        <div class="stat-card warning">
+            <div class="value" id="stat-under-offer">-</div>
+            <div class="label">Under Offer</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="stat-suburbs">-</div>
+            <div class="label">Suburbs</div>
+        </div>
+    </div>
+
+    <div class="filters">
+        <div class="filter-group">
+            <label>Suburb</label>
+            <select id="filter-suburb">
+                <option value="">All Suburbs</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Max Price</label>
+            <select id="filter-price">
+                <option value="">Any Price</option>
+                <option value="1000000">Under $1M</option>
+                <option value="1250000">Under $1.25M</option>
+                <option value="1500000">Under $1.5M</option>
+                <option value="1750000" selected>Under $1.75M (Budget)</option>
+                <option value="2000000">Under $2M</option>
+                <option value="99999999">Show All</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Bedrooms</label>
+            <select id="filter-beds">
+                <option value="">Any</option>
+                <option value="3">3+</option>
+                <option value="4">4+</option>
+                <option value="5">5+</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Status</label>
+            <select id="filter-status">
+                <option value="">All</option>
+                <option value="active">Active Only</option>
+                <option value="under_offer">Under Offer</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Search</label>
+            <input type="text" id="filter-search" placeholder="Search address...">
+        </div>
+        <div class="filter-group" style="justify-content: flex-end;">
+            <label>&nbsp;</label>
+            <button class="btn btn-secondary" onclick="resetFilters()">Reset</button>
+        </div>
+    </div>
+
+    <div class="listings" id="listings"></div>
+
+    <script>
+        // Listings data will be embedded here
+        const LISTINGS = [];
+        
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', init);
+        
+        function init() {
+            populateSuburbFilter();
+            updateStats();
+            renderListings();
+            setupFilters();
+        }
+        
+        function populateSuburbFilter() {
+            const suburbs = [...new Set(LISTINGS.map(l => l.suburb))].sort();
+            const select = document.getElementById('filter-suburb');
+            suburbs.forEach(suburb => {
+                const option = document.createElement('option');
+                option.value = suburb;
+                option.textContent = suburb;
+                select.appendChild(option);
+            });
+        }
+        
+        function updateStats() {
+            const budget = 1750000;
+            document.getElementById('stat-total').textContent = LISTINGS.length;
+            document.getElementById('stat-budget').textContent = LISTINGS.filter(l => l.price_numeric && l.price_numeric <= budget).length;
+            document.getElementById('stat-active').textContent = LISTINGS.filter(l => l.status === 'active').length;
+            document.getElementById('stat-under-offer').textContent = LISTINGS.filter(l => l.status === 'under_offer').length;
+            document.getElementById('stat-suburbs').textContent = new Set(LISTINGS.map(l => l.suburb)).size;
+        }
+        
+        function getFilteredListings() {
+            const suburb = document.getElementById('filter-suburb').value;
+            const maxPrice = parseInt(document.getElementById('filter-price').value) || Infinity;
+            const minBeds = parseInt(document.getElementById('filter-beds').value) || 0;
+            const status = document.getElementById('filter-status').value;
+            const search = document.getElementById('filter-search').value.toLowerCase();
+            
+            return LISTINGS.filter(l => {
+                if (suburb && l.suburb !== suburb) return false;
+                if (l.price_numeric && l.price_numeric > maxPrice) return false;
+                if (l.bedrooms < minBeds) return false;
+                if (status && l.status !== status) return false;
+                if (search && !l.address.toLowerCase().includes(search)) return false;
+                return true;
+            }).sort((a, b) => (a.price_numeric || Infinity) - (b.price_numeric || Infinity));
+        }
+        
+        function renderListings() {
+            const container = document.getElementById('listings');
+            const filtered = getFilteredListings();
+            
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="no-results">No properties match your filters</div>';
+                return;
+            }
+            
+            container.innerHTML = filtered.map(l => `
+                <div class="listing-card ${l.status === 'under_offer' ? 'under-offer' : ''}">
+                    <div class="card-header">
+                        <div class="price ${l.price_numeric > 1500000 ? 'high' : ''}">
+                            ${l.price_display}
+                            ${l.status === 'under_offer' ? '<span class="status-badge under-offer">Under Offer</span>' : ''}
+                        </div>
+                        <div class="address">${l.address}</div>
+                        <div class="suburb">${l.suburb}</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="features">
+                            <span class="feature">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                ${l.bedrooms} bed
+                            </span>
+                            <span class="feature">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M4 12V8a2 2 0 012-2h12a2 2 0 012 2v4M4 12h16M8 12v4m4-4v4m4-4v4"/></svg>
+                                ${l.bathrooms} bath
+                            </span>
+                            ${l.car_spaces ? `<span class="feature">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14M5 17a2 2 0 01-2-2V9a2 2 0 012-2h14a2 2 0 012 2v6a2 2 0 01-2 2M5 17v2m14-2v2M8 13h.01M16 13h.01"/></svg>
+                                ${l.car_spaces} car
+                            </span>` : ''}
+                            ${l.land_size ? `<span class="feature">${l.land_size}m²</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <a href="${l.url}" target="_blank">View on Domain →</a>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function setupFilters() {
+            ['filter-suburb', 'filter-price', 'filter-beds', 'filter-status'].forEach(id => {
+                document.getElementById(id).addEventListener('change', renderListings);
+            });
+            document.getElementById('filter-search').addEventListener('input', renderListings);
+        }
+        
+        function resetFilters() {
+            document.getElementById('filter-suburb').value = '';
+            document.getElementById('filter-price').value = '1750000';
+            document.getElementById('filter-beds').value = '';
+            document.getElementById('filter-status').value = '';
+            document.getElementById('filter-search').value = '';
+            renderListings();
+        }
+    </script>
+</body>
+</html>
